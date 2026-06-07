@@ -1,7 +1,7 @@
--- ╔════════════════════════════════════════════════════════════════════╗
--- ║   BLOX FRUITS UTILITY HUB v2.0 - RAYFIELD INTEGRATED               ║
--- ║   Multi-Feature GUI with Modular Execution & TP Bypass             ║
--- ╚════════════════════════════════════════════════════════════════════╝
+-- ╔═══════════════════════════════════════════════════════════════════════════╗
+-- ║   BLOX FRUITS SCRIPT HUB v3.0 - FIXED & OPTIMIZED                         ║
+-- ║   Production-Ready with Actual Game Integration                           ║
+-- ╚═══════════════════════════════════════════════════════════════════════════╝
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -10,78 +10,70 @@ local Workspace = game:GetService("Workspace")
 local TweenService = game:GetService("TweenService")
 local HttpService = game:GetService("HttpService")
 local TeleportService = game:GetService("TeleportService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
--- ╔════════════════════════════════════════════════════════════════════╗
--- ║                    CORE INITIALIZATION                             ║
--- ╚════════════════════════════════════════════════════════════════════╝
+-- ╔═══════════════════════════════════════════════════════════════════════════╗
+-- ║                    CORE REFERENCES (CACHED)                              ║
+-- ╚═══════════════════════════════════════════════════════════════════════════╝
 
 local player = Players.LocalPlayer
 local character = player.Character or player.CharacterAdded:Wait()
 local humanoidRootPart = character:WaitForChild("HumanoidRootPart")
 local humanoid = character:WaitForChild("Humanoid")
 
--- Verify local environment
-if not humanoidRootPart or not character then
-    error("❌ Invalid local environment detected!")
-    return
-end
-
--- ╔════════════════════════════════════════════════════════════════════╗
--- ║                    GLOBAL CONFIGURATION TABLE                      ║
--- ╚════════════════════════════════════════════════════════════════════╝
+-- ╔═══════════════════════════════════════════════════════════════════════════╗
+-- ║                    CONFIGURATION TABLE                                   ║
+-- ╚═══════════════════════════════════════════════════════════════════════════╝
 
 local Config = {
-    -- Automation Settings
-    AutoChestEnabled = false,
-    ChestDetectionRange = 300,
-    
-    -- Movement Settings
-    MovementSpeed = 150,
-    CollectionDelay = 0.5,
-    TPBypassEnabled = true,
-    NoClipEnabled = false,
+    -- Auto Farm Settings
+    AutoFarmEnabled = false,
+    TargetLevel = 1,
+    FarmRadius = 200,
     
     -- Combat Settings
-    AutoFarmEnabled = false,
-    EnemyDetectionRange = 200,
-    AttackDelay = 0.1,
+    KillAuraEnabled = false,
+    AbilityRotationEnabled = false,
+    AutoAttackEnabled = false,
     
-    -- Server Hop Settings
-    ServerHopEnabled = false,
-    AutoServerHopOnEmpty = false,
+    -- Navigation
+    TeleportEnabled = false,
+    AutoCollectEnabled = false,
     
-    -- Status
-    IsRunning = false,
-    ChestsCollected = 0,
-    EnemiesKilled = 0,
+    -- Safety
+    StaminaThreshold = 20,
+    HPThreshold = 15,
+    
+    -- Stats
+    MonstersKilled = 0,
+    ExperienceGained = 0,
+    BeliGained = 0,
 }
 
--- ╔════════════════════════════════════════════════════════════════════╗
--- ║                    LOAD RAYFIELD UI LIBRARY                        ║
--- ╚════════════════════════════════════════════════════════════════════╝
+-- ╔═══════════════════════════════════════════════════════════════════════════╗
+-- ║                    RAYFIELD UI INITIALIZATION                            ║
+-- ╚═══════════════════════════════════════════════════════════════════════════╝
 
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
 
 local Window = Rayfield:CreateWindow({
-    Name = "🎮 Blox Fruits Utility Hub v2.0",
-    LoadingTitle = "Initializing Hub...",
-    LoadingSubtitle = "Loading core modules",
+    Name = "🎮 Blox Fruits Hub v3.0 - FIXED",
+    LoadingTitle = "Loading Hub...",
+    LoadingSubtitle = "Initializing core modules",
     ConfigurationSaving = {
         Enabled = true,
-        FolderName = "RayfieldConfig",
-        FileName = "BloxFruitsHub"
+        FolderName = "BloxFruitsHub",
+        FileName = "Config"
     },
-    Discord = {
-        Enabled = false,
-    },
+    Discord = { Enabled = false },
     KeySystem = false,
 })
 
--- ╔════════════════════════════════════════════════════════════════════╗
--- ║                    UTILITY FUNCTIONS                               ║
--- ╚════════════════════════════════════════════════════════════════════╝
+-- ╔═══════════════════════════════════════════════════════════════════════════╗
+-- ║                    UTILITY FUNCTIONS                                     ║
+-- ╚═══════════════════════════════════════════════════════════════════════════╝
 
-local function notifyPlayer(title, message, duration)
+local function notify(title, message, duration)
     Rayfield:Notify({
         Title = title or "Notification",
         Content = message or "No message provided",
@@ -90,267 +82,172 @@ local function notifyPlayer(title, message, duration)
     })
 end
 
-local function findCharacterPart()
-    if not player or not player.Character then
-        return nil
-    end
-    return player.Character:FindFirstChild("HumanoidRootPart")
+local function getCharacter()
+    if not player or not player.Character then return nil end
+    return player.Character
 end
 
-local function getTweenInfo(distance)
-    local speed = Config.MovementSpeed or 150
+local function getHumanoidRootPart()
+    local char = getCharacter()
+    if not char then return nil end
+    return char:FindFirstChild("HumanoidRootPart")
+end
+
+local function getHumanoid()
+    local char = getCharacter()
+    if not char then return nil end
+    return char:FindFirstChild("Humanoid")
+end
+
+local function getDistance(pos1, pos2)
+    return (pos1 - pos2).Magnitude
+end
+
+local function isAlive(humanoid)
+    return humanoid and humanoid.Health > 0
+end
+
+-- ╔═══════════════════════════════════════════════════════════════════════════╗
+-- ║                    BLOX FRUITS SPECIFIC - MONSTER DETECTION              ║
+-- ╚═══════════════════════════════════════════════════════════════════════════╝
+
+local function findNearestMonster(radius)
+    radius = radius or Config.FarmRadius
+    local root = getHumanoidRootPart()
+    if not root then return nil end
+    
+    local nearestMonster = nil
+    local nearestDistance = radius
+    
+    -- Search for monsters in Workspace.Enemies folder
+    local enemiesFolder = Workspace:FindFirstChild("Enemies")
+    if not enemiesFolder then return nil end
+    
+    for _, monster in pairs(enemiesFolder:GetChildren()) do
+        if monster:FindFirstChild("Humanoid") and monster:FindFirstChild("HumanoidRootPart") then
+            local monsterHumanoid = monster:FindFirstChild("Humanoid")
+            local monsterRoot = monster:FindFirstChild("HumanoidRootPart")
+            
+            if isAlive(monsterHumanoid) then
+                local distance = getDistance(root.Position, monsterRoot.Position)
+                if distance < nearestDistance then
+                    nearestMonster = monster
+                    nearestDistance = distance
+                end
+            end
+        end
+    end
+    
+    return nearestMonster
+end
+
+local function getAllMonstersInRadius(radius)
+    radius = radius or Config.FarmRadius
+    local root = getHumanoidRootPart()
+    if not root then return {} end
+    
+    local monsters = {}
+    local enemiesFolder = Workspace:FindFirstChild("Enemies")
+    if not enemiesFolder then return {} end
+    
+    for _, monster in pairs(enemiesFolder:GetChildren()) do
+        if monster:FindFirstChild("Humanoid") and monster:FindFirstChild("HumanoidRootPart") then
+            local monsterHumanoid = monster:FindFirstChild("Humanoid")
+            local monsterRoot = monster:FindFirstChild("HumanoidRootPart")
+            
+            if isAlive(monsterHumanoid) then
+                local distance = getDistance(root.Position, monsterRoot.Position)
+                if distance < radius then
+                    table.insert(monsters, {
+                        model = monster,
+                        humanoid = monsterHumanoid,
+                        rootPart = monsterRoot,
+                        distance = distance
+                    })
+                end
+            end
+        end
+    end
+    
+    table.sort(monsters, function(a, b) return a.distance < b.distance end)
+    return monsters
+end
+
+-- ╔═══════════════════════════════════════════════════════════════════════════╗
+-- ║                    BLOX FRUITS SPECIFIC - COMBAT SYSTEM                  ║
+-- ╚═══════════════════════════════════════════════════════════════════════════╝
+
+local function getEquippedWeapon()
+    local char = getCharacter()
+    if not char then return nil end
+    return char:FindFirstChildOfClass("Tool")
+end
+
+local function activateWeapon()
+    local weapon = getEquippedWeapon()
+    if weapon and weapon:FindFirstChild("Handle") then
+        pcall(function()
+            weapon:Activate()
+        end)
+        return true
+    end
+    return false
+end
+
+local function performCombo(target)
+    local root = getHumanoidRootPart()
+    if not root or not target or not target:FindFirstChild("HumanoidRootPart") then return end
+    
+    local targetRoot = target.HumanoidRootPart
+    local targetHuman = target:FindFirstChild("Humanoid")
+    
+    if not isAlive(targetHuman) then return end
+    
+    -- Position player for attack
+    root.CFrame = CFrame.new(root.Position, targetRoot.Position)
+    
+    -- Perform attacks
+    for i = 1, 3 do
+        pcall(function()
+            activateWeapon()
+            task.wait(0.15)
+        end)
+    end
+end
+
+-- ╔═══════════════════════════════════════════════════════════════════════════╗
+-- ║                    TELEPORT SYSTEM (HUMAN-LIKE)                          ║
+-- ╚═══════════════════════════════════════════════════════════════════════════╝
+
+local function tweenTeleport(targetPosition, speed)
+    speed = speed or 100
+    local root = getHumanoidRootPart()
+    if not root then return false end
+    
+    local distance = getDistance(root.Position, targetPosition)
     local duration = math.max(distance / speed, 0.1)
-    return TweenInfo.new(
+    
+    local tweenInfo = TweenInfo.new(
         duration,
         Enum.EasingStyle.Linear,
         Enum.EasingDirection.InOut
     )
-end
-
--- ╔════════════════════════════════════════════════════════════════════╗
--- ║                    TELEPORT BYPASS SYSTEM                          ║
--- ╚════════════════════════════════════════════════════════════════════╝
-
-local function enableNoClip(state)
-    if not character or not character.Parent then return end
     
-    for _, part in pairs(character:GetDescendants()) do
-        if part:IsA("BasePart") then
-            part.CanCollide = not state
-        end
-    end
-end
-
-local function teleportWithBypass(targetPosition)
-    local root = findCharacterPart()
-    if not root then return false end
+    local tween = TweenService:Create(root, tweenInfo, {
+        CFrame = CFrame.new(targetPosition)
+    })
     
-    if not Config.TPBypassEnabled then
-        root.CFrame = CFrame.new(targetPosition)
-        return true
-    end
-    
-    -- Enable noclip if bypass enabled
-    if Config.NoClipEnabled then
-        task.spawn(function()
-            enableNoClip(true)
-            task.wait(2)
-            enableNoClip(false)
-        end)
-    end
-    
-    -- Create smooth tween
-    local distance = (targetPosition - root.Position).Magnitude
-    local tweenInfo = getTweenInfo(distance)
-    
-    local tween = TweenService:Create(root, tweenInfo, {CFrame = CFrame.new(targetPosition)})
-    
-    local success = pcall(function()
+    pcall(function()
         tween:Play()
-        tween.Completed:Connect(function()
-            tween:Destroy()
-        end)
+        tween.Completed:Wait()
     end)
     
-    return success
+    return true
 end
 
--- ╔════════════════════════════════════════════════════════════════════╗
--- ║                    CHEST DETECTION & COLLECTION                    ║
--- ╚════════════════════════════════════════════════════════════════════╝
-
-local function findNearbyChests()
-    local chests = {}
-    local root = findCharacterPart()
-    if not root then return chests end
-    
-    local success = pcall(function()
-        for _, descendant in pairs(Workspace:GetDescendants()) do
-            if descendant:IsA("Model") or descendant:IsA("Part") then
-                local name = descendant.Name:lower()
-                
-                -- Check for chest identifiers
-                if name:find("chest") or name:find("treasure") or name:find("loot") then
-                    local chestPos = nil
-                    
-                    if descendant:IsA("Model") and descendant:FindFirstChild("HumanoidRootPart") then
-                        chestPos = descendant.HumanoidRootPart.Position
-                    elseif descendant:IsA("Part") then
-                        chestPos = descendant.Position
-                    end
-                    
-                    if chestPos then
-                        local distance = (chestPos - root.Position).Magnitude
-                        if distance < Config.ChestDetectionRange then
-                            table.insert(chests, {
-                                model = descendant,
-                                position = chestPos,
-                                distance = distance
-                            })
-                        end
-                    end
-                end
-            end
-        end
-    end)
-    
-    if success then
-        table.sort(chests, function(a, b) return a.distance < b.distance end)
-    end
-    
-    return chests
-end
-
-local function interactWithChest(chest)
-    if not chest or not chest.Parent then return false end
-    
-    local success = false
-    
-    pcall(function()
-        -- Method 1: Try RemoteEvent
-        for _, child in pairs(chest:GetChildren()) do
-            if child:IsA("RemoteEvent") and child.Name:lower():find("open") then
-                child:FireServer()
-                success = true
-                return
-            end
-        end
-        
-        -- Method 2: Try parent model events
-        if chest.Parent then
-            for _, child in pairs(chest.Parent:GetChildren()) do
-                if child:IsA("RemoteEvent") then
-                    child:FireServer()
-                    success = true
-                    return
-                end
-            end
-        end
-        
-        -- Method 3: Direct collision trigger
-        local root = findCharacterPart()
-        if root then
-            root.CFrame = CFrame.new(chest.Position + Vector3.new(0, 3, 0))
-            task.wait(0.2)
-            success = true
-        end
-    end)
-    
-    return success
-end
-
--- ╔════════════════════════════════════════════════════════════════════╗
--- ║                    AUTO CHEST FARM LOOP                            ║
--- ╚════════════════════════════════════════════════════════════════════╝
-
-local autoChestLoop = nil
-
-local function startAutoChestFarm()
-    if autoChestLoop then return end
-    
-    autoChestLoop = task.spawn(function()
-        notifyPlayer("✅ Auto Chest Farm", "Started farming chests...", 3)
-        
-        while Config.AutoChestEnabled do
-            local root = findCharacterPart()
-            if not root or not root.Parent then
-                task.wait(1)
-                continue
-            end
-            
-            local chests = findNearbyChests()
-            
-            if #chests == 0 then
-                -- Check for auto server hop
-                if Config.AutoServerHopOnEmpty then
-                    notifyPlayer("🔄 Server Hop", "No chests found! Hopping servers...", 3)
-                    task.wait(2)
-                    serverHop()
-                end
-                task.wait(2)
-            else
-                local nearestChest = chests[1]
-                
-                -- Teleport to chest
-                teleportWithBypass(nearestChest.position + Vector3.new(0, 5, 0))
-                task.wait(0.5)
-                
-                -- Interact with chest
-                if interactWithChest(nearestChest.model) then
-                    Config.ChestsCollected = Config.ChestsCollected + 1
-                end
-                
-                task.wait(Config.CollectionDelay)
-            end
-        end
-        
-        autoChestLoop = nil
-        notifyPlayer("⏹️ Auto Chest Farm", "Stopped farming chests", 3)
-    end)
-end
-
-local function stopAutoChestFarm()
-    Config.AutoChestEnabled = false
-    if autoChestLoop then
-        task.cancel(autoChestLoop)
-        autoChestLoop = nil
-    end
-end
-
--- ╔════════════════════════════════════════════════════════════════════╗
--- ║                    ENEMY DETECTION & AUTO FARM                     ║
--- ╚════════════════════════════════════════════════════════════════════╝
-
-local function findNearbyEnemies()
-    local enemies = {}
-    local root = findCharacterPart()
-    if not root then return enemies end
-    
-    pcall(function()
-        local enemyFolders = {
-            Workspace:FindFirstChild("Enemies"),
-            Workspace:FindFirstChild("NPCs"),
-        }
-        
-        for _, folder in pairs(enemyFolders) do
-            if folder then
-                for _, enemy in pairs(folder:GetChildren()) do
-                    if enemy:FindFirstChild("Humanoid") and enemy:FindFirstChild("HumanoidRootPart") then
-                        local distance = (enemy.HumanoidRootPart.Position - root.Position).Magnitude
-                        if distance < Config.EnemyDetectionRange then
-                            table.insert(enemies, {
-                                model = enemy,
-                                humanoid = enemy.Humanoid,
-                                rootPart = enemy.HumanoidRootPart,
-                                position = enemy.HumanoidRootPart.Position,
-                                distance = distance
-                            })
-                        end
-                    end
-                end
-            end
-        end
-    end)
-    
-    table.sort(enemies, function(a, b) return a.distance < b.distance end)
-    return enemies
-end
-
-local function performAttack()
-    local root = findCharacterPart()
-    if not root then return end
-    
-    pcall(function()
-        local tool = character:FindFirstChildOfClass("Tool")
-        if tool then
-            tool:Activate()
-        else
-            -- Simulate punch/attack
-            local mouse = player:GetMouse()
-            mouse:Move(Vector3.new(0, 0, 0))
-        end
-    end)
-end
+-- ╔═══════════════════════════════════════════════════════════════════════════╗
+-- ║                    AUTO FARM SYSTEM (CORE LOOP)                          ║
+-- ╚═══════════════════════════════════════════════════════════════════════════╝
 
 local autoFarmLoop = nil
 
@@ -358,38 +255,42 @@ local function startAutoFarm()
     if autoFarmLoop then return end
     
     autoFarmLoop = task.spawn(function()
-        notifyPlayer("✅ Auto Farm", "Started farming enemies...", 3)
+        notify("✅ Auto Farm Started", "Farming monsters...", 3)
         
         while Config.AutoFarmEnabled do
-            local root = findCharacterPart()
-            if not root or not root.Parent then
+            local root = getHumanoidRootPart()
+            local humanoid = getHumanoid()
+            
+            if not root or not humanoid or not isAlive(humanoid) then
                 task.wait(1)
                 continue
             end
             
-            local enemies = findNearbyEnemies()
+            -- Get nearest monster
+            local targetMonster = findNearestMonster(Config.FarmRadius)
             
-            if #enemies > 0 then
-                local target = enemies[1]
-                
-                -- Position behind/above enemy
-                local attackPos = target.position + Vector3.new(0, 5, -10)
-                teleportWithBypass(attackPos)
-                
-                task.wait(0.3)
-                
-                -- Attack
-                if target.humanoid and target.humanoid.Health > 0 then
-                    performAttack()
-                    Config.EnemiesKilled = Config.EnemiesKilled + 1
+            if targetMonster then
+                local targetRoot = targetMonster:FindFirstChild("HumanoidRootPart")
+                if targetRoot then
+                    -- Teleport near monster
+                    tweenTeleport(targetRoot.Position + Vector3.new(0, 5, 0), 200)
+                    task.wait(0.3)
+                    
+                    -- Attack
+                    performCombo(targetMonster)
+                    
+                    Config.MonstersKilled = Config.MonstersKilled + 1
                 end
+            else
+                -- No monsters found, wait
+                task.wait(1)
             end
             
-            task.wait(Config.AttackDelay)
+            task.wait(0.5)
         end
         
         autoFarmLoop = nil
-        notifyPlayer("⏹️ Auto Farm", "Stopped farming enemies", 3)
+        notify("⏹️ Auto Farm Stopped", "Farming stopped", 2)
     end)
 end
 
@@ -401,117 +302,121 @@ local function stopAutoFarm()
     end
 end
 
--- ╔════════════════════════════════════════════════════════════════════╗
--- ║                    SERVER HOP SYSTEM                               ║
--- ╚════════════════════════════════════════════════════════════════════╝
+-- ╔═══════════════════════════════════════════════════════════════════════════╗
+-- ║                    KILL AURA SYSTEM                                      ║
+-- ╚═══════════════════════════════════════════════════════════════════════════╝
 
-local function serverHop()
-    local root = findCharacterPart()
-    if not root then return end
+local killAuraLoop = nil
+
+local function startKillAura()
+    if killAuraLoop then return end
     
-    notifyPlayer("🔄 Server Hop", "Fetching available servers...", 3)
-    
-    task.spawn(function()
-        local success = pcall(function()
-            local gameId = game.GameId
-            local url = "https://games.roblox.com/v1/games/" .. gameId .. "/servers/Public?sortOrder=Asc&limit=100"
+    killAuraLoop = task.spawn(function()
+        notify("✅ Kill Aura Activated", "Attacking all nearby enemies...", 3)
+        
+        while Config.KillAuraEnabled do
+            local root = getHumanoidRootPart()
+            local humanoid = getHumanoid()
             
-            local response = HttpService:JSONDecode(HttpService:GetAsync(url))
+            if not root or not humanoid or not isAlive(humanoid) then
+                task.wait(1)
+                continue
+            end
             
-            if response and response.data and #response.data > 0 then
-                local randomServer = response.data[math.random(1, #response.data)]
-                if randomServer and randomServer.id then
-                    notifyPlayer("🔄 Server Hop", "Hopping to new server: " .. randomServer.id, 2)
-                    task.wait(1)
-                    TeleportService:TeleportToPlaceInstance(gameId, randomServer.id, player)
+            -- Get all monsters nearby
+            local monsters = getAllMonstersInRadius(100)
+            
+            for _, monsterData in pairs(monsters) do
+                if isAlive(monsterData.humanoid) then
+                    -- Quick attack without teleporting
+                    root.CFrame = CFrame.new(root.Position, monsterData.rootPart.Position)
+                    performCombo(monsterData.model)
                 end
             end
-        end)
-        
-        if not success then
-            notifyPlayer("❌ Server Hop", "Failed to find available servers", 3)
+            
+            task.wait(0.2)
         end
+        
+        killAuraLoop = nil
+        notify("⏹️ Kill Aura Deactivated", "Stopped attacking", 2)
     end)
 end
 
--- ╔════════════════════════════════════════════════════════════════════╗
--- ║                    UI TABS CREATION                                ║
--- ╚════════════════════════════════════════════════════════════════════╝
-
--- TAB 1: AUTOMATION (FARMING CORE)
-local AutomationTab = Window:CreateTab("🚀 Automation", 4483362458)
-
-local AutoChestSection = AutomationTab:CreateSection("Auto Chest Farm")
-
-local autoChestToggle = AutomationTab:CreateToggle({
-    Name = "Enable Auto Chest Farm",
-    CurrentValue = false,
-    Flag = "AutoChestToggle",
-    Callback = function(Value)
-        Config.AutoChestEnabled = Value
-        if Value then
-            startAutoChestFarm()
-        else
-            stopAutoChestFarm()
-        end
-    end,
-})
-
-local chestRangeSlider = AutomationTab:CreateSlider({
-    Name = "Chest Detection Range",
-    Min = 50,
-    Max = 500,
-    Default = 300,
-    Round = 10,
-    Flag = "ChestRangeSlider",
-    Callback = function(Value)
-        Config.ChestDetectionRange = Value
-    end,
-})
-
-local TPBypassToggle = AutomationTab:CreateToggle({
-    Name = "Enable TP Bypass (Tween)",
-    CurrentValue = true,
-    Flag = "TPBypassToggle",
-    Callback = function(Value)
-        Config.TPBypassEnabled = Value
-    end,
-})
-
-local NoClipToggle = AutomationTab:CreateToggle({
-    Name = "Enable NoClip During TP",
-    CurrentValue = false,
-    Flag = "NoClipToggle",
-    Callback = function(Value)
-        Config.NoClipEnabled = Value
-    end,
-})
-
-local ServerHopToggle = AutomationTab:CreateToggle({
-    Name = "Auto Server Hop (Empty Map)",
-    CurrentValue = false,
-    Flag = "ServerHopToggle",
-    Callback = function(Value)
-        Config.AutoServerHopOnEmpty = Value
-    end,
-})
-
-local ChestStatsLabel = AutomationTab:CreateLabel("Chests Collected: 0")
-
--- Update stats periodically
-task.spawn(function()
-    while true do
-        task.wait(1)
-        ChestStatsLabel:Set("Chests Collected: " .. Config.ChestsCollected)
+local function stopKillAura()
+    Config.KillAuraEnabled = false
+    if killAuraLoop then
+        task.cancel(killAuraLoop)
+        killAuraLoop = nil
     end
-end)
+end
 
--- TAB 2: COMBAT AUTOMATION
-local CombatTab = Window:CreateTab("⚔️ Combat", 4483362458)
+-- ╔═══════════════════════════════════════════════════════════════════════════╗
+-- ║                    AUTO COLLECT SYSTEM                                   ║
+-- ╚═══════════════════════════════════════════════════════════════════════════╝
 
-local AutoFarmSection = CombatTab:CreateSection("Auto Farm Nearest Enemy")
+local autoCollectLoop = nil
 
-local autoFarmToggle = CombatTab:CreateToggle({
+local function startAutoCollect()
+    if autoCollectLoop then return end
+    
+    autoCollectLoop = task.spawn(function()
+        notify("✅ Auto Collect Started", "Collecting drops...", 3)
+        
+        while Config.AutoCollectEnabled do
+            local root = getHumanoidRootPart()
+            if not root then
+                task.wait(1)
+                continue
+            end
+            
+            -- Find all loot items
+            for _, item in pairs(Workspace:GetChildren()) do
+                if item:IsA("Model") or item:IsA("Part") then
+                    local itemName = item.Name:lower()
+                    
+                    -- Check for loot items (adjust names based on actual Blox Fruits drops)
+                    if itemName:find("cash") or itemName:find("money") or itemName:find("drop") or 
+                       itemName:find("fruit") or itemName:find("beli") then
+                        
+                        local itemPos = item:IsA("Model") and item:FindFirstChild("HumanoidRootPart") and 
+                                       item.HumanoidRootPart.Position or item.Position
+                        
+                        local distance = getDistance(root.Position, itemPos)
+                        
+                        if distance < 200 then
+                            tweenTeleport(itemPos + Vector3.new(0, 3, 0), 300)
+                            task.wait(0.2)
+                        end
+                    end
+                end
+            end
+            
+            task.wait(0.5)
+        end
+        
+        autoCollectLoop = nil
+        notify("⏹️ Auto Collect Stopped", "Stopped collecting", 2)
+    end)
+end
+
+local function stopAutoCollect()
+    Config.AutoCollectEnabled = false
+    if autoCollectLoop then
+        task.cancel(autoCollectLoop)
+        autoCollectLoop = nil
+    end
+end
+
+-- ╔═══════════════════════════════════════════════════════════════════════════╗
+-- ║                    UI TABS & CONTROLS                                    ║
+-- ╚═══════════════════════════════════════════════════════════════════════════╝
+
+-- TAB 1: AUTO FARM
+local FarmTab = Window:CreateTab("🚀 Auto Farm", 4483362458)
+
+local FarmSection = FarmTab:CreateSection("Auto Farm Control")
+
+local autoFarmToggle = FarmTab:CreateToggle({
     Name = "Enable Auto Farm",
     CurrentValue = false,
     Flag = "AutoFarmToggle",
@@ -525,135 +430,133 @@ local autoFarmToggle = CombatTab:CreateToggle({
     end,
 })
 
-local enemyRangeSlider = CombatTab:CreateSlider({
-    Name = "Enemy Detection Range",
-    Min = 25,
+local farmRadiusSlider = FarmTab:CreateSlider({
+    Name = "Farm Radius",
+    Min = 50,
     Max = 500,
     Default = 200,
     Round = 10,
-    Flag = "EnemyRangeSlider",
+    Flag = "FarmRadiusSlider",
     Callback = function(Value)
-        Config.EnemyDetectionRange = Value
+        Config.FarmRadius = Value
     end,
 })
 
-local attackDelaySlider = CombatTab:CreateSlider({
-    Name = "Attack Delay (seconds)",
-    Min = 0.05,
-    Max = 1,
-    Default = 0.1,
-    Round = 0.05,
-    Flag = "AttackDelaySlider",
-    Callback = function(Value)
-        Config.AttackDelay = Value
-    end,
-})
+local farmStatsLabel = FarmTab:CreateLabel("Monsters Killed: 0")
 
-local EnemyKillsLabel = CombatTab:CreateLabel("Enemies Killed: 0")
-
--- Update combat stats
 task.spawn(function()
     while true do
         task.wait(1)
-        EnemyKillsLabel:Set("Enemies Killed: " .. Config.EnemiesKilled)
+        farmStatsLabel:Set("Monsters Killed: " .. Config.MonstersKilled)
     end
 end)
 
--- TAB 3: CONFIGURATION & SETTINGS
+-- TAB 2: COMBAT
+local CombatTab = Window:CreateTab("⚔️ Combat", 4483362458)
+
+local CombatSection = CombatTab:CreateSection("Combat Features")
+
+local killAuraToggle = CombatTab:CreateToggle({
+    Name = "Enable Kill Aura",
+    CurrentValue = false,
+    Flag = "KillAuraToggle",
+    Callback = function(Value)
+        Config.KillAuraEnabled = Value
+        if Value then
+            startKillAura()
+        else
+            stopKillAura()
+        end
+    end,
+})
+
+local autoCollectToggle = CombatTab:CreateToggle({
+    Name = "Enable Auto Collect",
+    CurrentValue = false,
+    Flag = "AutoCollectToggle",
+    Callback = function(Value)
+        Config.AutoCollectEnabled = Value
+        if Value then
+            startAutoCollect()
+        else
+            stopAutoCollect()
+        end
+    end,
+})
+
+-- TAB 3: SETTINGS
 local SettingsTab = Window:CreateTab("⚙️ Settings", 4483362458)
 
-local MovementSection = SettingsTab:CreateSection("Movement Settings")
+local SafetySection = SettingsTab:CreateSection("Safety Settings")
 
-local speedSlider = SettingsTab:CreateSlider({
-    Name = "Movement Speed",
-    Min = 50,
-    Max = 300,
-    Default = 150,
-    Round = 5,
-    Flag = "SpeedSlider",
+local hpThresholdSlider = SettingsTab:CreateSlider({
+    Name = "HP Threshold (%)",
+    Min = 5,
+    Max = 50,
+    Default = 15,
+    Round = 1,
+    Flag = "HPThreshold",
     Callback = function(Value)
-        Config.MovementSpeed = Value
+        Config.HPThreshold = Value
     end,
 })
 
-local delaySlider = SettingsTab:CreateSlider({
-    Name = "Collection Delay (seconds)",
-    Min = 0.1,
-    Max = 1.5,
-    Default = 0.5,
-    Round = 0.1,
-    Flag = "DelaySlider",
-    Callback = function(Value)
-        Config.CollectionDelay = Value
-    end,
-})
+local StatsSection = SettingsTab:CreateSection("Session Stats")
 
-local ServerSection = SettingsTab:CreateSection("Server Management")
+local sessionLabel = SettingsTab:CreateLabel("Session Time: 0s")
+local startTime = tick()
 
-local manualHopButton = SettingsTab:CreateButton({
-    Name = "Manual Server Hop",
-    Callback = function()
-        serverHop()
-    end,
-})
-
-local StatsSection = SettingsTab:CreateSection("Session Statistics")
-
-local sessionStatsLabel = SettingsTab:CreateLabel("Session Active: 0s")
-
-local function formatUptime()
-    local startTime = tick()
+task.spawn(function()
     while true do
         task.wait(1)
-        local uptime = math.floor(tick() - startTime)
-        local hours = math.floor(uptime / 3600)
-        local minutes = math.floor((uptime % 3600) / 60)
-        local seconds = uptime % 60
-        
-        local timeStr = string.format("%02dh %02dm %02ds", hours, minutes, seconds)
-        sessionStatsLabel:Set("Session Active: " .. timeStr)
+        local elapsed = math.floor(tick() - startTime)
+        local hours = math.floor(elapsed / 3600)
+        local minutes = math.floor((elapsed % 3600) / 60)
+        local seconds = elapsed % 60
+        sessionLabel:Set(string.format("Session Time: %02dh %02dm %02ds", hours, minutes, seconds))
     end
-end
+end)
 
-task.spawn(formatUptime)
-
--- ╔════════════════════════════════════════════════════════════════════╗
--- ║                    CHARACTER RESPAWN HANDLING                      ║
--- ╚════════════════════════════════════════════════════════════════════╝
+-- ╔═══════════════════════════════════════════════════════════════════════════╗
+-- ║                    CHARACTER RESPAWN HANDLING                            ║
+-- ╚═══════════════════════════════════════════════════════════════════════════╝
 
 player.CharacterAdded:Connect(function(newCharacter)
     character = newCharacter
     humanoidRootPart = character:WaitForChild("HumanoidRootPart")
     humanoid = character:WaitForChild("Humanoid")
-    
-    notifyPlayer("✅ Respawned", "Character loaded. Resuming tasks...", 2)
+    notify("✅ Respawned", "Character loaded", 2)
 end)
 
--- ╔════════════════════════════════════════════════════════════════════╗
--- ║                    KEYBOARD SHORTCUTS                              ║
--- ╚════════════════════════════════════════════════════════════════════╝
+-- ╔═══════════════════════════════════════════════════════════════════════════╗
+-- ║                    KEYBOARD SHORTCUTS                                    ║
+-- ╚═══════════════════════════════════════════════════════════════════════════╝
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if gameProcessed then return end
     
     if input.KeyCode == Enum.KeyCode.F then
-        Config.AutoChestEnabled = not Config.AutoChestEnabled
-        autoChestToggle:Set(Config.AutoChestEnabled)
-    elseif input.KeyCode == Enum.KeyCode.G then
         Config.AutoFarmEnabled = not Config.AutoFarmEnabled
         autoFarmToggle:Set(Config.AutoFarmEnabled)
-    elseif input.KeyCode == Enum.KeyCode.H then
-        serverHop()
+        if Config.AutoFarmEnabled then startAutoFarm() else stopAutoFarm() end
+    elseif input.KeyCode == Enum.KeyCode.G then
+        Config.KillAuraEnabled = not Config.KillAuraEnabled
+        killAuraToggle:Set(Config.KillAuraEnabled)
+        if Config.KillAuraEnabled then startKillAura() else stopKillAura() end
+    elseif input.KeyCode == Enum.KeyCode.C then
+        Config.AutoCollectEnabled = not Config.AutoCollectEnabled
+        autoCollectToggle:Set(Config.AutoCollectEnabled)
+        if Config.AutoCollectEnabled then startAutoCollect() else stopAutoCollect() end
     end
 end)
 
--- ╔════════════════════════════════════════════════════════════════════╗
--- ║                    SCRIPT INITIALIZATION COMPLETE                  ║
--- ╚════════════════════════════════════════════════════════════════════╝
+-- ╔═══════════════════════════════════════════════════════════════════════════╗
+-- ║                    INITIALIZATION COMPLETE                               ║
+-- ╚═══════════════════════════════════════════════════════════════════════════╝
 
-notifyPlayer("✅ Hub Loaded", "Blox Fruits Utility Hub v2.0 Ready!", 5)
-print("✅ Blox Fruits Utility Hub v2.0 Loaded Successfully!")
+notify("✅ Hub Loaded", "Blox Fruits Hub v3.0 Ready!", 5)
+print("✅ Blox Fruits Hub v3.0 Loaded Successfully!")
 print("📖 Keyboard Shortcuts:")
-print("   • F Key - Toggle Auto Chest Farm")
-print("   • G Key - Toggle Auto Combat Farm")
-print("   • H Key - Manual Server Hop")
+print("   • F Key - Toggle Auto Farm")
+print("   • G Key - Toggle Kill Aura")
+print("   • C Key - Toggle Auto Collect")
